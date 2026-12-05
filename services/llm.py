@@ -128,7 +128,11 @@ def stream_customize_resume(jd: str, resume_text: str) -> Iterator[str]:
     try:
         stream = model.generate_content(prompt, stream=True)
         for chunk in stream:
-            text = getattr(chunk, "text", None)
+            try:
+                text = chunk.text
+            except (ValueError, AttributeError):
+                # Partial chunks can raise until a full Part is available.
+                continue
             if text:
                 yield text
     except Exception as exc:
