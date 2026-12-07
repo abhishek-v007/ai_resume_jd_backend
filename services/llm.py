@@ -38,13 +38,14 @@ def _model_name() -> str:
 
 
 def _generation_config(**kwargs: Any) -> dict[str, Any]:
-    """Gemini 4 defaults to HIGH thinking, which can exhaust max_output_tokens
-    and truncate the visible answer. Prefer LOW for this app's latency/quality mix.
+    """Build GenerationConfig for google-generativeai.
+
+    Note: this SDK rejects `thinking_config` on GenerationConfig.
+    Use a high max_output_tokens so Gemini 4 thinking does not truncate answers.
     """
     config: dict[str, Any] = {
         "temperature": 0.3,
         "max_output_tokens": 8192,
-        "thinking_config": {"thinking_level": "LOW"},
     }
     config.update(kwargs)
     return config
@@ -69,7 +70,7 @@ def _get_text_model() -> genai.GenerativeModel:
         system_instruction=COVER_LETTER_SYSTEM_PROMPT,
         generation_config=_generation_config(
             temperature=0.4,
-            max_output_tokens=4096,
+            max_output_tokens=8192,
         ),
     )
 

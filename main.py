@@ -15,8 +15,11 @@ app = FastAPI(
 )
 
 cors_origins = [
-    o.strip()
-    for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    o.strip().rstrip("/")
+    for o in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:3000,https://tailored-resume-frontend.vercel.app",
+    ).split(",")
     if o.strip()
 ]
 
@@ -26,6 +29,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 app.include_router(resume_router)
