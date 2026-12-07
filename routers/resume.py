@@ -49,11 +49,13 @@ async def customize(
     jd: str = Form(...),
     resume: UploadFile = File(...),
 ):
+    print("[api] POST /api/customize received")
     jd_text = _validate_jd(jd)
     data = await resume.read()
     validate_file(resume.filename or "", resume.content_type, len(data), _max_file_size_mb())
     resume_text = extract_resume_text(resume.filename or "resume.pdf", data)
     customized = customize_resume(jd_text, resume_text)
+    print("[api] POST /api/customize completed")
     return CustomizeResponse(resume=customized, original_text=resume_text)
 
 

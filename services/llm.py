@@ -238,10 +238,33 @@ def parse_customized_resume(raw: str) -> CustomizedResume:
     )
 
 
+def _raise_llm_failure(exc: Exception) -> None:
+    message = str(exc)
+    lowered = message.lower()
+    if (
+        "429" in message
+        or "rate" in lowered
+        or "quota" in lowered
+        or "resource_exhausted" in lowered
+    ):
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "Gemini rate limit reached. Wait about 60 seconds and try once. "
+                "Free-tier keys allow only a few requests per minute."
+            ),
+        ) from exc
+    raise HTTPException(
+        status_code=502,
+        detail=f"LLM API failure: {exc}",
+    ) from exc
+
+
 def customize_resume(jd: str, resume_text: str) -> CustomizedResume:
     model = _get_model()
     prompt = build_customize_user_prompt(jd, resume_text)
     try:
+        print("[llm] customize_resume: calling Gemini once")
         response = model.generate_content(prompt)
         raw = _response_text(response)
         if not raw:
@@ -252,10 +275,7 @@ def customize_resume(jd: str, resume_text: str) -> CustomizedResume:
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"LLM API failure: {exc}",
-        ) from exc
+        _raise_llm_failure(exc)
 
     return parse_customized_resume(raw)
 
@@ -306,38 +326,19 @@ def generate_cover_letter(
         text = _response_text(response)
         finish = _finish_reason(response)
 
-        # Retry once if thinking/output budget cut the letter mid-sentence.
-        if not text or _looks_truncated(text) or "MAX_TOKENS" in finish.upper():
-            retry_model = genai.GenerativeModel(
-                model_name=_model_name(),
-                system_instruction=COVER_LETTER_SYSTEM_PROMPT,
-                generation_config={
-                    "temperature": 0.4,
-                    "max_output_tokens": 8192,
-                },
-            )
-            response = retry_model.generate_content(
-                prompt
-                + "\n\nIMPORTANT: Return the COMPLETE cover letter ending with a closing and name. Do not stop mid-sentence."
-            )
-            text = _response_text(response)
-            finish = _finish_reason(response)
-
+        # Do not auto-retry truncated letters — retries burn free-tier quota.
         if not text:
             raise HTTPException(status_code=502, detail="LLM returned an empty cover letter.")
         if _looks_truncated(text) or "MAX_TOKENS" in finish.upper():
             raise HTTPException(
                 status_code=502,
-                detail="Cover letter was truncated by the model. Please regenerate.",
+                detail="Cover letter was truncated by the model. Please regenerate once.",
             )
         return text
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"LLM API failure: {exc}",
-        ) from exc
+        _raise_llm_failure(exc)
 
 
 def resume_to_dict(resume: CustomizedResume) -> dict[str, Any]:
