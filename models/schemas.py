@@ -10,11 +10,42 @@ class ExperienceItem(BaseModel):
     bullets: list[str] = Field(default_factory=list)
 
 
+class SkillGroup(BaseModel):
+    category: str = ""
+    items: str = ""
+
+
+class AchievementItem(BaseModel):
+    title: str = ""
+    description: str = ""
+
+
+class ProjectItem(BaseModel):
+    name: str = ""
+    description: str = ""
+    tech: str = ""
+
+
+class ContactInfo(BaseModel):
+    name: str = ""
+    headline: str = ""
+    city: str = ""
+    phone: str = ""
+    email: str = ""
+    linkedin: str = ""
+    github: str = ""
+
+
 class CustomizedResume(BaseModel):
+    contact: ContactInfo = Field(default_factory=ContactInfo)
     summary: str = ""
-    skills: list[str] = Field(default_factory=list)
+    skill_groups: list[SkillGroup] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)  # fallback flat list
     experience: list[ExperienceItem] = Field(default_factory=list)
     education: str = ""
+    achievements: list[AchievementItem] = Field(default_factory=list)
+    projects: list[ProjectItem] = Field(default_factory=list)
+    hobbies: list[str] = Field(default_factory=list)
     missing_keywords: list[str] = Field(default_factory=list)
     match_score: int = Field(default=0, ge=0, le=100)
     full_text: str = ""
@@ -38,3 +69,8 @@ class CoverLetterResponse(BaseModel):
 class DownloadRequest(BaseModel):
     resume: CustomizedResume
     candidate_name: Optional[str] = "Resume"
+
+
+class CoverLetterDownloadRequest(BaseModel):
+    cover_letter: str = Field(..., min_length=20)
+    candidate_name: Optional[str] = "Cover Letter"

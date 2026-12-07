@@ -5,6 +5,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response, StreamingResponse
 
 from models.schemas import (
+    CoverLetterDownloadRequest,
     CoverLetterRequest,
     CoverLetterResponse,
     CustomizeResponse,
@@ -17,7 +18,7 @@ from services.llm import (
     stream_customize_resume,
 )
 from services.parser import extract_resume_text, validate_file
-from services.pdf_export import build_resume_pdf
+from services.pdf_export import build_cover_letter_pdf, build_resume_pdf
 
 router = APIRouter(prefix="/api", tags=["resume"])
 
@@ -109,8 +110,21 @@ async def cover_letter(body: CoverLetterRequest):
 
 @router.post("/download")
 async def download(body: DownloadRequest):
-    pdf_bytes = build_resume_pdf(body.resume, body.candidate_name or "Resume")
-    filename = f"{(body.candidate_name or 'customized-resume').replace(' ', '_')}.pdf"
+    name = body.candidate_name or body.resume.contact.name or "Resume"
+    pdf_bytes = build_resume_pdf(body.resume, name)
+    filename = f"{name.replace(' ', '_')}_resume.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/download/cover-letter")
+async def download_cover_letter(body: CoverLetterDownloadRequest):
+    name = body.candidate_name or "Cover Letter"
+    pdf_bytes = build_cover_letter_pdf(body.cover_letter, name)
+    filename = f"{name.replace(' ', '_')}_cover_letter.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
